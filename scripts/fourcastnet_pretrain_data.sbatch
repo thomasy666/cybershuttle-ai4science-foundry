@@ -5,9 +5,9 @@
 #SBATCH --mem=16G
 #SBATCH --time=02:00:00
 #SBATCH --output=registry/models/fourcastnet/pretraining/%x-%A_%a.out
-# As an array job, downloads one year per task; without --array, computes normalization stats.
+# As an array job, downloads one year per task (task id = year - 2000); without --array, computes normalization stats.
 # Usage, from the repo root (env -u keeps the GPU settings from the config out of a CPU job):
-#   JID=$(env -u SBATCH_PARTITION -u SBATCH_GRES sbatch -A coc -q coc-ice --parsable --array=2000-2016,2018 scripts/fourcastnet_pretrain_data.sbatch)
+#   JID=$(env -u SBATCH_PARTITION -u SBATCH_GRES sbatch -A coc -q coc-ice --parsable --array=0-16,18 scripts/fourcastnet_pretrain_data.sbatch)
 #   env -u SBATCH_PARTITION -u SBATCH_GRES sbatch -A coc -q coc-ice --dependency=afterok:$JID scripts/fourcastnet_pretrain_data.sbatch
 set -eo pipefail
 
@@ -18,7 +18,7 @@ conda activate "$CONDA_ENV_PREFIX"
 echo "date: $(date -Is)  host: $(hostname)  repo commit: $(git rev-parse HEAD)"
 
 if [ -n "$SLURM_ARRAY_TASK_ID" ]; then
-  python scripts/fourcastnet_pretrain_prefetch.py "$SLURM_ARRAY_TASK_ID"
+  python scripts/fourcastnet_pretrain_prefetch.py $((2000 + SLURM_ARRAY_TASK_ID))
 else
   python scripts/fourcastnet_pretrain_stats.py
 fi

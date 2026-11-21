@@ -10,7 +10,7 @@ Needs the env from the main [README](../README.md). From the repo root on PACE:
 
 ```bash
 # 1. data (CPU): one year per array task, then normalization stats
-JID=$(env -u SBATCH_PARTITION -u SBATCH_GRES sbatch -A coc -q coc-ice --parsable --array=2000-2016,2018 scripts/fourcastnet_pretrain_data.sbatch)
+JID=$(env -u SBATCH_PARTITION -u SBATCH_GRES sbatch -A coc -q coc-ice --parsable --array=0-16,18 scripts/fourcastnet_pretrain_data.sbatch)
 env -u SBATCH_PARTITION -u SBATCH_GRES sbatch -A coc -q coc-ice --dependency=afterok:$JID scripts/fourcastnet_pretrain_data.sbatch
 
 # 2. smoke test: 1 year, 200 steps
