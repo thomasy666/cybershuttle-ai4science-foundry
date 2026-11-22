@@ -68,15 +68,15 @@ def main():
         results["persistence"][var] = scores(pers, truth[:, :, c], clim[:, c], w)
 
     for run in args.runs:
-        ckpt = torch.load(os.path.join(run, args.ckpt), map_location=dev)
+        ckpt = torch.load(os.path.join(run, args.ckpt), map_location=dev, weights_only=False)  # our own checkpoints
         cfg = ckpt["config"]
         model = build_model(cfg["patch"]).to(dev).eval()
         model.load_state_dict(ckpt["model_state"])
         x0 = (truth[:, 0] - m[0]) / s[0]
         with torch.autocast("cuda", dtype=AMP):
             pred = rollout(model, x0, NSTEPS).float() * s[0] + m[0]
-        name = f"{cfg['years']}y"
-        results[name] = {"years": cfg["years"], "step": ckpt["step"], "epochs": cfg["epochs"]}
+        name = f"{cfg['years']}y-{cfg['steps'] // 1000}k"  # data size and step budget
+        results[name] = {"years": cfg["years"], "steps": cfg["steps"], "step": ckpt["step"], "epochs": cfg["epochs"]}
         for var, c in VARS.items():
             results[name][var] = scores(pred[:, :, c], truth[:, :, c], clim[:, c], w)
         results[name]["finite"] = bool(torch.isfinite(pred).all())
@@ -87,7 +87,9 @@ def main():
     lines = [f"Test year {os.environ['PRETRAIN_TEST_YEAR']}, {len(inits)} start dates, 1.5° grid, lat-weighted RMSE / ACC", ""]
     header = f"{'model':12s}" + "".join(f"{var + ' ' + str(h) + 'h':>16s}" for var in VARS for h in LEADS)
     lines.append(header)
-    for name, r in results.items():
+    order = ["persistence"] + sorted((n for n in results if n != "persistence"), key=lambda n: (results[n]["steps"], results[n]["years"]))
+    for name in order:
+        r = results[name]
         lines.append(f"{name:12s}" + "".join(f"{r[var][0][i]:9.2f} {r[var][1][i]:5.3f}" + " " for var in VARS for i in idx))
     text = "\n".join(lines)
     print(text)
@@ -96,10 +98,11 @@ def main():
     with open(os.path.join(args.out, "results.json"), "w") as f:
         json.dump({n: {k: (v[0].tolist(), v[1].tolist()) if k in VARS else v for k, v in r.items()} | {"hours": hours.tolist()} for n, r in results.items()}, f, indent=1)
 
-    runs = sorted((r["years"], n) for n, r in results.items() if r["years"])
+    runs = order[1:]
+    budgets = sorted({results[n]["steps"] for n in runs})
     fig, axes = plt.subplots(1, len(VARS), figsize=(11, 4))
     for ax, var in zip(axes, VARS):
-        for _, n in runs:
+        for n in runs:
             ax.plot(hours, results[n][var][0], "o-", ms=3, label=n)
         ax.plot(hours, results["persistence"][var][0], "k--", label="persistence")
         ax.set(title=f"{var} RMSE vs lead time", xlabel="lead time (h)")
@@ -108,13 +111,17 @@ def main():
     fig.savefig(os.path.join(args.out, "rmse_vs_lead.png"), dpi=120)
 
     fig, axes = plt.subplots(1, len(VARS), figsize=(11, 4))
-    years = [y for y, _ in runs]
+    years = sorted({results[n]["years"] for n in runs})
     for ax, var in zip(axes, VARS):
         for h, i in zip(LEADS, idx):
-            line, = ax.plot(years, [results[n][var][0][i] for _, n in runs], "o-", label=f"{h} h")
-            ax.axhline(results["persistence"][var][0][i], color=line.get_color(), ls=":", lw=1)
+            color = None
+            for b, style in zip(budgets, ["o-", "s--", "^:"]):
+                sel = [n for n in runs if results[n]["steps"] == b]
+                line, = ax.plot([results[n]["years"] for n in sel], [results[n][var][0][i] for n in sel], style, color=color, label=f"{h} h, {b // 1000}k steps")
+                color = line.get_color()
+            ax.axhline(results["persistence"][var][0][i], color=color, ls=":", lw=1)
         ax.set(xscale="log", xticks=years, xticklabels=years, title=f"{var} RMSE vs training data (dotted: persistence)", xlabel="years of training data")
-        ax.legend()
+        ax.legend(fontsize=7)
     fig.tight_layout()
     fig.savefig(os.path.join(args.out, "rmse_vs_years.png"), dpi=120)
 
@@ -124,8 +131,8 @@ def main():
             rows = list(csv.DictReader(f))
         cfg = json.load(open(os.path.join(run, "config.json")))
         step = [int(r["step"]) for r in rows]
-        line, = ax.plot(step, [float(r["train_loss"]) for r in rows], lw=1, label=f"{cfg['years']}y train")
-        ax.plot(step, [float(r["valid_loss"]) for r in rows], "--", color=line.get_color(), label=f"{cfg['years']}y valid")
+        line, = ax.plot(step, [float(r["train_loss"]) for r in rows], lw=1, label=f"{cfg['years']}y-{cfg['steps'] // 1000}k train")
+        ax.plot(step, [float(r["valid_loss"]) for r in rows], "--", color=line.get_color(), label=f"{cfg['years']}y-{cfg['steps'] // 1000}k valid")
     ax.set(yscale="log", xlabel="step", ylabel="relative L2 loss", title="Training curves")
     ax.legend(ncol=2, fontsize=7)
     fig.tight_layout()
