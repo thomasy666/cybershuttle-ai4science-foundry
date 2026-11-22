@@ -2,7 +2,7 @@
 #SBATCH --job-name=fcn-pt-data
 #SBATCH --partition=coc-cpu
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=16G
+#SBATCH --mem=48G
 #SBATCH --time=02:00:00
 #SBATCH --output=registry/models/fourcastnet/pretraining/%x-%A_%a.out
 # As an array job, downloads one year per task (task id = year - 2000); without --array, computes normalization stats.

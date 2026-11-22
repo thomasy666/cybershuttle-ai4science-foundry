@@ -13,6 +13,7 @@ sys.path.insert(0, os.environ["FCN_REPO_DIR"])
 from networks.afnonet import AFNONet  # noqa: E402
 
 IMG = (120, 240)
+AMP = torch.bfloat16 if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else torch.float16  # V100 has no bf16
 
 
 def build_model(patch_size):
@@ -79,6 +80,8 @@ def main():
     print(f"parameters: {sum(x.numel() for x in model.parameters()):,}")
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.steps)
+    scaler = torch.cuda.amp.GradScaler(enabled=AMP == torch.float16)
+    print("GPU:", torch.cuda.get_device_name(), "| autocast dtype:", AMP)
 
     def batch(idx):
         inp = torch.stack([train[y][t] for y, t in pairs[idx]])
@@ -91,7 +94,7 @@ def main():
         losses = []
         for i in range(0, len(valid_idx), args.batch):
             idx = valid_idx[i:i + args.batch]
-            with torch.autocast("cuda", dtype=torch.bfloat16):
+            with torch.autocast("cuda", dtype=AMP):
                 pred = model(valid[idx].to(dev))
             losses.append(rel_l2(pred.float(), valid[idx + 1].to(dev)).item())
         model.train()
@@ -102,12 +105,13 @@ def main():
     best, running, t0 = float("inf"), [], time.time()
     for step in range(1, args.steps + 1):
         inp, tar = batch(rng.integers(len(pairs), size=args.batch))
-        with torch.autocast("cuda", dtype=torch.bfloat16):
+        with torch.autocast("cuda", dtype=AMP):
             pred = model(inp)
         loss = rel_l2(pred.float(), tar)
         opt.zero_grad(set_to_none=True)
-        loss.backward()
-        opt.step()
+        scaler.scale(loss).backward()
+        scaler.step(opt)
+        scaler.update()
         sched.step()
         running.append(loss.item())
 

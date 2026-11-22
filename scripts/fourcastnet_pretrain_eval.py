@@ -8,7 +8,7 @@ import matplotlib
 import numpy as np
 import torch
 
-from fourcastnet_pretrain import build_model, load_stats
+from fourcastnet_pretrain import AMP, build_model, load_stats
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -73,7 +73,7 @@ def main():
         model = build_model(cfg["patch"]).to(dev).eval()
         model.load_state_dict(ckpt["model_state"])
         x0 = (truth[:, 0] - m[0]) / s[0]
-        with torch.autocast("cuda", dtype=torch.bfloat16):
+        with torch.autocast("cuda", dtype=AMP):
             pred = rollout(model, x0, NSTEPS).float() * s[0] + m[0]
         name = f"{cfg['years']}y"
         results[name] = {"years": cfg["years"], "step": ckpt["step"], "epochs": cfg["epochs"]}
