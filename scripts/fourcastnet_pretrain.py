@@ -13,7 +13,7 @@ sys.path.insert(0, os.environ["FCN_REPO_DIR"])
 from networks.afnonet import AFNONet  # noqa: E402
 
 IMG = (120, 240)
-AMP = torch.bfloat16 if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else torch.float16  # V100 has no bf16
+AMP = torch.bfloat16 if torch.cuda.is_available() and torch.cuda.get_device_capability()[0] >= 8 else torch.float16  # V100 emulates bf16 slowly; use fp16
 
 
 def build_model(patch_size):
@@ -80,7 +80,7 @@ def main():
     print(f"parameters: {sum(x.numel() for x in model.parameters()):,}")
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.steps)
-    scaler = torch.cuda.amp.GradScaler(enabled=AMP == torch.float16)
+    scaler = torch.amp.GradScaler("cuda", enabled=AMP == torch.float16)
     print("GPU:", torch.cuda.get_device_name(), "| autocast dtype:", AMP)
 
     def batch(idx):

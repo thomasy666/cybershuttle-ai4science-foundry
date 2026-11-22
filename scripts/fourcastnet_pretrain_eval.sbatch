@@ -14,4 +14,4 @@ source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate "$CONDA_ENV_PREFIX"
 echo "date: $(date -Is)  host: $(hostname)  job: $SLURM_JOB_ID  repo commit: $(git rev-parse HEAD)"
 
-python scripts/fourcastnet_pretrain_eval.py "$@" --out "$PRETRAIN_EVIDENCE_DIR/eval-$SLURM_JOB_ID"
+python -u scripts/fourcastnet_pretrain_eval.py "$@" --out "$PRETRAIN_EVIDENCE_DIR/eval-$SLURM_JOB_ID"

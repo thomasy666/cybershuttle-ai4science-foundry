@@ -2,7 +2,7 @@
 #SBATCH --job-name=fcn-pt
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=96G
-#SBATCH --time=06:00:00
+#SBATCH --time=08:00:00
 #SBATCH --output=registry/models/fourcastnet/pretraining/%x-%j.out
 # Train from scratch on N years of 1.5° ERA5. Partition, account, QOS and GPU come from the config.
 # Usage, from the repo root:  source scripts/fourcastnet_config.env && sbatch scripts/fourcastnet_pretrain.sbatch YEARS [STEPS]
@@ -23,7 +23,7 @@ echo "FourCastNet commit: $(git -C "$FCN_REPO_DIR" rev-parse HEAD)"
 python -c "import sys, torch, numpy; print('python', sys.version.split()[0], '| torch', torch.__version__, '| numpy', numpy.__version__)"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 
-python scripts/fourcastnet_pretrain.py --years "$YEARS" --steps "$STEPS" --out "$RUN_DIR"
+python -u scripts/fourcastnet_pretrain.py --years "$YEARS" --steps "$STEPS" --out "$RUN_DIR"
 
 mkdir -p "$PRETRAIN_EVIDENCE_DIR/runs/$(basename $RUN_DIR)"
 cp "$RUN_DIR"/{config.json,log.csv} "$PRETRAIN_EVIDENCE_DIR/runs/$(basename $RUN_DIR)/"
