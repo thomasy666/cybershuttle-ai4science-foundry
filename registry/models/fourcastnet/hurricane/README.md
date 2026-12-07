@@ -12,8 +12,10 @@ Needs the env from the main [README](../README.md) and the pretrained runs. From
 
 ```bash
 source scripts/fourcastnet_research_config.env
-python scripts/fourcastnet_hurricane_prefetch.py | tee $HURRICANE_EVIDENCE_DIR/prefetch.log   # login node: IBTrACS, land-sea mask, 0.25° ERA5
-sbatch scripts/fourcastnet_hurricane.sbatch    # v0 inference + tracking for all runs in $PRETRAIN_DIR/runs
+# CPU job: IBTrACS, land-sea mask, 0.25° ERA5
+JID=$(env -u SBATCH_PARTITION -u SBATCH_GRES sbatch -A coc -q coc-ice --parsable scripts/fourcastnet_hurricane_prefetch.sbatch)
+# GPU job: v0 inference + tracking for all runs in $PRETRAIN_DIR/runs
+sbatch --dependency=afterok:$JID scripts/fourcastnet_hurricane.sbatch
 ```
 
 Results land in `<jobid>/`: `results.txt` (track error by lead, lowest pressure and highest wind per forecast), `tracks.json`, `tracks.png`, `intensity.png`, `track_error.png`.
