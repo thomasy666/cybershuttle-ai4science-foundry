@@ -11,7 +11,7 @@
 #   env -u SBATCH_PARTITION -u SBATCH_GRES sbatch -A coc -q coc-ice --dependency=afterok:$JID scripts/fourcastnet_pretrain_data.sbatch
 set -eo pipefail
 
-source scripts/fourcastnet_config.env
+source scripts/fourcastnet_research_config.env
 module load $MODULES
 source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate "$CONDA_ENV_PREFIX"

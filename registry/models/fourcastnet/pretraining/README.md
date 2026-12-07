@@ -14,7 +14,7 @@ JID=$(env -u SBATCH_PARTITION -u SBATCH_GRES sbatch -A coc -q coc-ice --parsable
 env -u SBATCH_PARTITION -u SBATCH_GRES sbatch -A coc -q coc-ice --dependency=afterok:$JID scripts/fourcastnet_pretrain_data.sbatch
 
 # 2. smoke test: 1 year, 200 steps
-source scripts/fourcastnet_config.env
+source scripts/fourcastnet_research_config.env
 sbatch scripts/fourcastnet_pretrain.sbatch 1 200
 
 # 3. one run per data size

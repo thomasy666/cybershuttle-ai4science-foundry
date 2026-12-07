@@ -5,10 +5,10 @@
 #SBATCH --time=00:30:00
 #SBATCH --output=registry/models/fourcastnet/pretraining/%x-%j.out
 # Score trained runs on the test year.
-# Usage, from the repo root:  source scripts/fourcastnet_config.env && sbatch scripts/fourcastnet_pretrain_eval.sbatch RUN_DIR...
+# Usage, from the repo root:  source scripts/fourcastnet_research_config.env && sbatch scripts/fourcastnet_pretrain_eval.sbatch RUN_DIR...
 set -eo pipefail
 
-source scripts/fourcastnet_config.env
+source scripts/fourcastnet_research_config.env
 module load $MODULES
 source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate "$CONDA_ENV_PREFIX"
